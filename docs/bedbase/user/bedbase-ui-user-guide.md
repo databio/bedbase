@@ -6,7 +6,7 @@ The public BEDbase instance at [bedbase.org](https://bedbase.org) hosts public B
 
 - **Documentation**: <a href="https://docs.bedbase.org/" target="_blank">https://docs.bedbase.org/</a>
 - **Deployed public instance UI**: <a href="https://bedbase.org/" target="_blank">https://bedbase.org/</a>
-- **Dev UI**: <a href="https://dev.bedhost.pages.dev/" target="_blank">https://dev.bedhost.pages.dev/</a>
+- **Dev UI**: <a href="https://dev.bedbase.org/" target="_blank">https://dev.bedbase.org/</a>
 - **API**: <a href="https://api.bedbase.org/" target="_blank">https://api.bedbase.org/</a>
 - **Dev API**: <a href="https://dev.bedbase.org/" target="_blank">https://api-dev.bedbase.org/</a>
 

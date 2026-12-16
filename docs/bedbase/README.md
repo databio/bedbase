@@ -15,7 +15,7 @@ BEDbase is a unifying platform for aggregating, analyzing and serving genomic re
 
 **UI**: <a href="https://bedbase.org/" target="_blank">https://bedbase.org/</a>
 
-**UI dev**: <a href="https://dev.bedhost.pages.dev/" target="_blank">https://dev.bedhost.pages.dev/</a>
+**UI dev**: <a href="https://dev.bedbase.org/" target="_blank">https://dev.bedbase.org/</a>
 
 **Source Code**: <a href="https://github.com/databio/bedhost/" target="_blank">https://github.com/databio/bedhost/</a>
 
