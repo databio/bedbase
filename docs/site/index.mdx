@@ -10,6 +10,7 @@ hero:
 ---
 
 import { Card, CardGrid } from '@astrojs/starlight/components';
+import AiPrompt from '@databio/doc-hubs-theme/components/AiPrompt.astro';
 
 This website hosts user and developer documentation for BEDbase, it's components, and related tools, notably including:
 
@@ -28,6 +29,12 @@ This website hosts user and developer documentation for BEDbase, it's components
     R package that tests region sets for enrichment against a database of other region sets.
   </Card>
 </CardGrid>
+
+<AiPrompt
+  prompt="Read https://bedbase.org/SKILL.md, then use BEDbase to find and download genomic region data (BED files) for me."
+  guide="/bedbase/user/use-with-ai/"
+  guideTitle="Use BEDbase with AI agents"
+/>
 
 <hr />
 

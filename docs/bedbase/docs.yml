@@ -2,6 +2,7 @@ site_name: BEDbase
 nav:
   - BEDbase: README.md
   - User guides:
+    - 🤖 Use BEDbase with AI agents: user/use-with-ai.md
     - 📖 Public BEDbase UI user guide: user/bedbase-ui-user-guide.md
     - 📖 Public BEDbase API user guide: user/bedbase-api-user-guide.md
     - ✅ Reference Genome Compatibility: user/reference-genome-compatibility.md
