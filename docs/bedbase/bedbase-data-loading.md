@@ -8,8 +8,8 @@ This document describes how BEDbase stays up to date with new BED files from pub
 2. **geopephub scans GEO** — Every 2 days, [pepkit/geopephub](https://github.com/pepkit/geopephub) GitHub Actions scans GEO for new projects containing BED-like files
 3. **geopephub uploads to PEPhub** — Matching projects are uploaded as PEPs to the [`bedbase` namespace](https://pephub.databio.org/bedbase) in PEPhub
 4. **bedbase-loader queries PEPhub** — Daily, [databio/bedbase-loader](https://github.com/databio/bedbase-loader) GitHub Actions queries PEPhub for recently updated projects
-5. **Light processing runs** — Files are downloaded, validated, and inserted into PostgreSQL/S3 (fast, no heavy computation)
-6. **Heavy processing runs** — AWS Fargate runs statistics, generates embeddings, and indexes to Qdrant (slow, compute-intensive)
+5. **Light processing runs**: Files are downloaded, validated, checked against reference genomes, converted to bigBed, and inserted into PostgreSQL/S3
+6. **Statistics are filled in**: A nightly job on Rivanna (UVA's computing cluster) calculates the statistics that light processing skips
 
 ## Architecture Diagram
 
@@ -35,15 +35,15 @@ flowchart TB
         S3[("S3")]
     end
 
-    subgraph HeavyProcessing
-        Fargate["6. AWS Fargate"]
+    subgraph NightlyJob
+        Rivanna["6. Rivanna"]
     end
 
     GEO -->|"scan for BED files"| geopephub
     geopephub -->|"upload PEPs"| PEPhub
     PEPhub -->|"query by date"| Loader
     Loader -->|"5. Light processing"| Infrastructure
-    Fargate -->|"Heavy processing"| Infrastructure
+    Rivanna -->|"Statistics"| Postgres
 ```
 
 ## Data Sources
@@ -114,25 +114,15 @@ bedboss geo upload-all \
 1. Query PEPhub for GSE projects updated in the time window
 2. Skip already-processed projects (via database flags)
 3. Download metadata and BED files
-4. Validate file format and genome
-5. Insert records to PostgreSQL and upload files to S3
-6. Flag project as ready for heavy processing
+4. Validate file format and check which reference genomes the file fits
+5. Make a bigBed file, for supported genomes
+6. Insert records to PostgreSQL and upload files to S3
 
-## Phase 2: Heavy Processing (AWS Fargate)
+## Phase 2: Statistics (Rivanna)
 
-After light processing, heavy processing runs on AWS Fargate via a scheduled task using the [bedboss Docker image](https://github.com/databio/bedboss/blob/main/Dockerfile):
+A nightly job on Rivanna fills in statistics for files that do not have them yet, using the `bedboss fill-stats` command. It calculates GC content, distances to transcription start sites, and the share of regions in each genomic partition. It covers hg38, hg19, and mm10 files.
 
-```bash
-bedboss reprocess-all --bedbase-config config.yaml --outfolder /tmp/out --limit 100
-```
-
-**What heavy processing does:**
-
-1. Quality control (bedqc) — validate file integrity, region counts, region widths
-2. Statistics (bedstat) — calculate GC content, TSS distances, genomic feature percentages
-3. Embeddings (region2vec) — generate vector embeddings for semantic search
-4. Qdrant indexing — upload embeddings to vector database
-5. Flag file as fully processed
+This job does not make search embeddings or plots.
 
 ## Infrastructure
 
