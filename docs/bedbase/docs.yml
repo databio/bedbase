@@ -5,6 +5,7 @@ nav:
     - 🤖 Use BEDbase with AI agents: user/use-with-ai.md
     - 📖 Public BEDbase UI user guide: user/bedbase-ui-user-guide.md
     - 📖 Public BEDbase API user guide: user/bedbase-api-user-guide.md
+    - 📦 Download everything: bulk-metadata-exports.md
     - ✅ Reference Genome Compatibility: user/reference-genome-compatibility.md
     - 📝 BED Classification: user/bed_classification.md
     - 💻 BBClient & caching: user/bbclient.md
@@ -13,7 +14,6 @@ nav:
     - ⚙️ BED analyzer: user/bed-analyzer.md
   - Developer guides:
     - 🔄 Data Loading: bedbase-data-loading.md
-    - 📦 Bulk metadata exports: bulk-metadata-exports.md
     - 📜 Configuration file: how-to-configure.md
   - Reference:
     - Support: https://github.com/databio/bedhost/issues

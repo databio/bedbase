@@ -1,85 +1,107 @@
-# Bulk metadata exports
+# Download everything
 
-BEDbase publishes a monthly snapshot of the metadata corpus as
-[Apache Parquet](https://parquet.apache.org/) files on S3. This is the supported
-way to get the whole corpus in bulk; you do not need to page through the API.
+One file lists every BED file in BEDbase, with its metadata and a download address:
 
-## Where the exports live
+**<https://data2.bedbase.org/snapshot/latest/bedbase_metadata.tsv.gz>**
 
-Artifacts are published under the `snapshot/` prefix of the public storage bucket,
-served over HTTPS at `https://data2.bedbase.org/`:
+It is a gzipped TSV file of about 70 MB, and it is updated on the 1st of each month.
+The address never changes. Use it instead of paging through the API.
 
+For example, this finds every ATAC-seq file for the fly genome dm6:
+
+```python
+import io, pandas as pd, requests
+url = "https://data2.bedbase.org/snapshot/latest/bedbase_metadata.tsv.gz"
+beds = pd.read_csv(io.BytesIO(requests.get(url).content), sep="\t", compression="gzip", low_memory=False)
+hits = beds[(beds.genome_alias == "dm6") & (beds.assay == "ATAC-seq")]
+print(len(hits), "files, for example", hits.bed_url.iloc[0])
 ```
-https://data2.bedbase.org/snapshot/bedbase_metadata_2026_08_03.parquet
-https://data2.bedbase.org/snapshot/bedbase_bedsets_2026_08_03.parquet
-https://data2.bedbase.org/snapshot/bedbase_bedset_membership_2026_08_03.parquet
-https://data2.bedbase.org/snapshot/manifest_2026_08_03.json
+
+The same from the command line:
+
+```bash
+curl -s https://data2.bedbase.org/snapshot/latest/bedbase_metadata.tsv.gz | gunzip | awk -F'\t' '
+  NR==1 {for (i=1; i<=NF; i++) c[$i]=i; next}
+  $c["genome_alias"]=="dm6" && $c["assay"]=="ATAC-seq" {print $c["bed_url"]}'
 ```
 
-Each run publishes:
+## The files
+
+All of them are in `https://data2.bedbase.org/snapshot/latest/`:
 
 | File | Contents |
 |---|---|
-| `bedbase_metadata_<date>.parquet` | One row per BED record: the `bed` table left-joined with `bed_metadata`. Denormalized descriptive metadata (genome, assay, cell type, tissue, target, sample/experiment ids, …). Per-file statistics are not included in this export. |
-| `bedbase_bedsets_<date>.parquet` | One row per bedset. |
-| `bedbase_bedset_membership_<date>.parquet` | The bedfile ↔ bedset relation (`bedset_id`, `bedfile_id`). |
-| `manifest_<date>.json` | Verifiable build metadata (see below). |
+| `bedbase_metadata.tsv.gz` | One row per BED file: genome, assay, cell type, tissue, target, sample and experiment ids, and more |
+| `bedbase_metadata.parquet` | The same table as [Parquet](https://parquet.apache.org/) (65 MB) |
+| `bedbase_bedsets.parquet` | One row per BEDset |
+| `bedbase_bedset_membership.parquet` | Which BED files are in which BEDset (`bedset_id`, `bedfile_id`) |
+| `bedbase_stats.parquet` | One row per BED file: its statistics, and the reference genomes it fits |
+| `bedbase_genomes.parquet` | The name and digest of each of those reference genomes |
+| `bedbase_embeddings.parquet` | The region2vec embeddings of hg38 files |
+| `manifest.json` | When the files were made, and their row counts, sizes and sha256 sums |
 
-## Filenames are dated and immutable
+The `id` column is the same in every file, so you can join them.
 
-Every filename carries its build date (`YYYY_MM_DD`). A published file is never
-overwritten, and there is **no** `latest` alias. Do not construct or hardcode a
-filename. Instead, discover the current snapshot through the index endpoint:
+### Metadata
+
+- `bed_url` is the address to download the BED file from. It does not go through the API.
+- `genome_alias` is the file's genome, always in lower case.
+- Assay names are not uniform: `ChIP-seq` and `ChIP-Seq` both occur. Ignore case when you
+  compare them.
+- In the TSV file, lists are joined with commas. Tabs, line breaks and double quotes inside a
+  value are replaced, by a space or a single quote, so each row is one line.
+
+### Statistics
+
+- GC content, TSS distance and genomic partitions are missing for many files.
+- The numbers behind the plots are not included. Get them for one file from
+  `GET /v1/bed/{id}/metadata/stats`.
+- `tier1_genomes`, `tier2_genomes` and `tier3_genomes` list the reference genomes whose
+  chromosomes fit the file, best first. Tier 1 is the best fit. An empty list means that no
+  genome is in that tier. If all three are null, the file was not compared, or fits no genome.
+  Exact scores are at `GET /v1/bed/{id}/genome-stats`.
+- To find the genome of a file, use `genome_alias` in the metadata, not these lists.
+
+### Embeddings
+
+Each `embedding` is a list of numbers, scaled to length 1. The Parquet file's own metadata has
+the `model` that made them and their `dimension`. Compare embeddings only if they come from the
+same model.
+
+## Dated copies
+
+The files in `latest/` are replaced every month. To cite or repeat a result, use a dated copy,
+such as `https://data2.bedbase.org/snapshot/bedbase_metadata_2026_12_01.parquet`. A dated copy
+never changes. Copies made before 25 December 2026 have no `bed_url`, TSV,
+statistics or embeddings.
+
+This lists them, newest first, with their addresses:
 
 ```
 GET https://api.bedbase.org/v1/exports
 ```
 
-It returns the index newest-first, with `file_path` already rewritten to an
-absolute `https://data2.bedbase.org/` URL:
+So does [bedbase.org/downloads](https://bedbase.org/downloads).
+`GET https://api.bedbase.org/v1/objects/exports` lists the same files as GA4GH DRS objects.
 
-```json
-{
-  "count": 8,
-  "results": [
-    {
-      "file_path": "https://data2.bedbase.org/snapshot/bedbase_metadata_2026_09_01.parquet",
-      "file_type": "metadata",
-      "creation_date": "2026-09-01T00:49:48.355278Z",
-      "record_count": 663721,
-      "file_size": 52850770,
-      "checksum": "…sha256…",
-      "schema_version": 1
-    }
-  ]
-}
-```
-
-The newest row is first; take the first `metadata` entry to find the current
-snapshot. The same artifacts are also listed as GA4GH DRS objects at
-`GET https://api.bedbase.org/v1/objects/exports`.
-
-## Retention
-
-Snapshots are published monthly. Monthly snapshots are retained for the trailing
-12 months; older snapshots are thinned to quarterly (the 1st of January, April,
-July, and October), which are kept permanently. For a durable, citable reference,
-prefer a quarterly snapshot.
+We keep the monthly copies for 12 months. After that we keep only those of 1 January, April,
+July and October, permanently. For a citation, choose one of these.
 
 ## The manifest
 
-`manifest_<date>.json` makes a snapshot verifiable:
+`manifest.json` says when the files were made, and lets you check a download. It uses their dated
+names:
 
 ```json
 {
   "schema_version": 1,
-  "build_started": "2026-08-03T22:18:11.356975+00:00",
-  "build_ended": "2026-08-03T22:28:48.207622+00:00",
+  "build_started": "2027-01-01T00:38:11.356975+00:00",
+  "build_ended": "2027-01-01T00:54:48.207622+00:00",
   "source_database": "bedbase",
   "files": [
-    {"name": "bedbase_metadata_2026_08_03.parquet",
-     "file_type": "metadata", "rows": 663242,
-     "bytes": 52754000, "sha256": "…"}
+    {"name": "bedbase_metadata_2027_01_01.parquet",
+     "file_type": "metadata", "rows": 666318,
+     "bytes": 64889345, "sha256": "…"}
   ]
 }
 ```
@@ -90,28 +112,37 @@ download end-to-end.
 
 ## Querying with DuckDB
 
-Parquet plus open CORS and HTTP range requests means you can query a snapshot
-directly over HTTPS (no download, no server) from the [DuckDB](https://duckdb.org/)
-CLI or DuckDB-WASM in a browser.
-
-**Try it today with DuckDB, no download or pagination needed:**
+[DuckDB](https://duckdb.org/) can search the Parquet files where they are, without downloading
+them first:
 
 ```sql
-SELECT *
-FROM read_parquet('https://data2.bedbase.org/snapshot/bedbase_metadata_2026_08_03.parquet')
-WHERE assay = 'ChIP-seq' AND genome_alias = 'hg38';
+SELECT id, name, bed_url
+FROM read_parquet('https://data2.bedbase.org/snapshot/latest/bedbase_metadata.parquet')
+WHERE lower(assay) = 'chip-seq' AND genome_alias = 'hg38';
 ```
 
-DuckDB reads only the byte ranges it needs, so a filtered query does not transfer
-the whole file.
+Join metadata and statistics:
+
+```sql
+SELECT m.id, m.name, s.number_of_regions
+FROM read_parquet('https://data2.bedbase.org/snapshot/latest/bedbase_metadata.parquet') m
+JOIN read_parquet('https://data2.bedbase.org/snapshot/latest/bedbase_stats.parquet') s USING (id)
+WHERE m.genome_alias = 'dm6' AND s.number_of_regions > 10000;
+```
+
+Find the files that fit a reference genome best:
+
+```sql
+SELECT id
+FROM read_parquet('https://data2.bedbase.org/snapshot/latest/bedbase_stats.parquet')
+WHERE list_contains(tier1_genomes, 'hg38');
+```
 
 ## How it is produced
 
-A monthly [databio/bedbase-loader](https://github.com/databio/bedbase-loader)
-GitHub Action (`export_metadata.yml`) runs `bedboss snapshot new`, which streams
-the tables straight from PostgreSQL as unordered sequential scans through
-server-side cursors (`bed` left-joined with `bed_metadata`), writes
-zstd-compressed Parquet, checks row counts against a pre-scan `count(*)`, and
-refuses to publish a partial artifact (more than 1% of rows missing, by default).
-`bbconf` then uploads the files and records them in the index. The read runs in a
-single `REPEATABLE READ` transaction, so each snapshot is internally consistent.
+On the 1st of each month, a GitHub Action in
+[databio/bedbase-loader](https://github.com/databio/bedbase-loader) (`export_metadata.yml`) runs
+`bedboss snapshot new`. It reads the tables from PostgreSQL in one transaction, so those files
+describe the same moment. The embeddings are read from Qdrant just after, and limited to the same
+BED files. If more than 1% of the rows of a file are missing, nothing is published. The dated
+files are uploaded first, and then the copies in `latest/`.

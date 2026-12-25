@@ -2,6 +2,8 @@
 
 BEDbase exposes a REST API that lets you query metadata, download files, and search BED records and BEDsets programmatically.
 
+If you need more than a few hundred records, [download everything](../bulk-metadata-exports.md) instead: one file lists every BED file, with its metadata and a download address.
+
 !!! info "Full API reference"
     The complete, interactive API reference is at **[api.bedbase.org/v1/docs](https://api.bedbase.org/v1/docs)**.
     This page is a brief introduction to help you get started.
